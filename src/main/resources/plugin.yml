@@ -1,0 +1,15 @@
+name: EasyLevels
+version: '${version}'
+main: com.error0403.easyLevels.EasyLevels
+api-version: '1.18'
+softdepend: [Vault, PlayerPoints, PlaceholderAPI]
+commands:
+  easylevels:
+    description: EasyLevels main command
+    usage: /easylevels <jobs> <job> <player> <exp|level> <add|reduce|set> <number>
+    aliases: [el]
+    permission: easylevels.admin
+permissions:
+  easylevels.admin:
+    description: Admin permission for EasyLevels commands
+    default: op
