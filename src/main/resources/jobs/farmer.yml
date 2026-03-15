@@ -1,0 +1,133 @@
+# 农夫职业示例配置
+# 职业文件名即为职业ID（不含.yml后缀）
+
+display-name: "&a农夫"
+description: "种植和收获作物的职业"
+
+# 各等级所需的总经验
+# 格式: 等级: 所需总经验
+levels:
+  1: 0
+  2: 100
+  3: 300
+  4: 600
+  5: 1000
+  6: 1500
+  7: 2200
+  8: 3000
+  9: 4000
+  10: 5500
+
+max-level: 10
+
+# 经验来源配置
+# 格式: 材料/实体名: 经验值
+# 使用 Bukkit Material / EntityType 枚举名
+exp-sources:
+  # 破坏方块获得经验
+  break-block:
+    WHEAT: 5
+    CARROTS: 4
+    POTATOES: 4
+    BEETROOTS: 3
+    SUGAR_CANE: 2
+    MELON: 6
+    PUMPKIN: 6
+    COCOA: 3
+    NETHER_WART: 4
+
+  # 放置方块获得经验
+  place-block:
+    WHEAT_SEEDS: 1
+    SUGAR_CANE: 1
+
+  # 击杀生物获得经验
+  kill-entity:
+    ZOMBIE: 10
+    SKELETON: 12
+    SPIDER: 8
+
+  # 动物繁殖成功时获得经验
+  feed-animal:
+    COW: 3
+    SHEEP: 3
+    PIG: 3
+    CHICKEN: 2
+
+  # 钓鱼获得经验
+  fish:
+    COD: 5
+    SALMON: 7
+    TROPICAL_FISH: 10
+    PUFFERFISH: 8
+
+  # 合成物品获得经验
+  craft:
+    BREAD: 3
+    CAKE: 8
+    PUMPKIN_PIE: 5
+
+  # 附魔获得经验
+  enchant:
+    any: 15
+
+  # 酿造获得经验
+  brew:
+    any: 10
+
+  # 熔炼获得经验
+  smelt:
+    BAKED_POTATO: 2
+    DRIED_KELP: 1
+
+  # 村民交易获得经验
+  trade:
+    any: 8
+
+  # 剪羊毛获得经验
+  shear:
+    SHEEP: 2
+
+  # 挤牛奶获得经验
+  milk:
+    COW: 2
+
+# 升级奖励
+# 当玩家达到对应等级时获得奖励
+# 降级时 attributes 和 permissions 会被收回，commands/money/points 不会收回
+#
+# commands 中使用 %player% 作为玩家名（Minecraft 指令标准格式）
+# messages 中使用 {player} {level} 作为插件内部变量
+rewards:
+  2:
+    commands:
+      - "give %player% diamond 1"
+    money: 100.0
+    points: 10
+    messages:
+      - "&6恭喜你升到了 &e{level} &6级！获得 1 颗钻石！"
+  5:
+    commands:
+      - "give %player% diamond 5"
+    money: 500.0
+    points: 50
+    attributes:
+      GENERIC_MAX_HEALTH: 2.0
+    permissions:
+      - "easylevels.vip.farmer"
+    messages:
+      - "&6恭喜你升到了 &e{level} &6级！最大生命值 +2！获得农夫VIP权限！"
+  10:
+    commands:
+      - "give %player% diamond_block 1"
+    money: 1000.0
+    points: 100
+    attributes:
+      GENERIC_MAX_HEALTH: 4.0
+      GENERIC_ATTACK_DAMAGE: 1.0
+      GENERIC_MOVEMENT_SPEED: 0.01
+    permissions:
+      - "easylevels.master.farmer"
+      - "easylevels.bonus.double_drop"
+    messages:
+      - "&6恭喜你达到了最高等级！获得大量属性加成和大师权限！"

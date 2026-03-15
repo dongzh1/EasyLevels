@@ -1,0 +1,111 @@
+# EasyLevels 配置文件
+
+# 数据库配置
+database:
+  # 数据库类型: sqlite 或 mysql
+  # sqlite: 单服使用，数据存储在 plugins/EasyLevels/data.db
+  # mysql: 群组服使用，需配合 Redis 做跨服交接（缓存 + TTL）
+  type: "sqlite"
+
+  # 以下配置仅 mysql 模式下需要
+  host: "localhost"
+  port: 3306
+  database: "easylevels"
+  username: "root"
+  password: "password"
+  table-prefix: "el_"
+  pool-size: 10
+
+# Redis 配置（仅 mysql 模式下有效）
+# 群组服必须开启，用于跨服交接缓存（不使用 Pub/Sub，不使用分布式锁）
+redis:
+  enabled: false
+  host: "localhost"
+  port: 6379
+  password: ""
+  database: 0
+  key-prefix: "easylevels:"
+
+  # 玩家缓存 key 的 TTL（分钟）
+  ttl-minutes: 10
+  # 在线续期周期（秒）：遍历在线玩家续期 jobs/attrs key
+  renew-seconds: 60
+
+# 同步相关
+sync:
+  # 是否开启属性扫描：定期把“用到的属性”的 baseValue 写回快照
+  # 用于捕捉其他插件对属性 baseValue 的修改
+  attribute-scan-enabled: false
+  attribute-scan-seconds: 300
+
+# 防刷冷却设置（单位：秒）
+# 说明：
+# - kill-same-player / break-same-block 为历史兼容项（默认启用）
+# - 其他行为可在 cooldown.<action>.enabled 打开后生效
+cooldown:
+  # 击杀同一玩家的冷却时间（默认启用）
+  enable-kill-same-player: true
+  kill-same-player: 300
+
+  # 同一位置同种方块的破坏冷却时间（默认启用）
+  enable-break-same-block: true
+  break-same-block: 60
+
+  # 挤牛奶：默认以“玩家UUID + 牛UUID”做重复检测
+  milk:
+    enabled: false
+    seconds: 300
+
+  # 放置方块：默认以“玩家UUID + 位置 + 方块类型”做重复检测
+  place-block:
+    enabled: false
+    seconds: 1
+
+  fish:
+    enabled: false
+    seconds: 1
+
+  trade:
+    enabled: false
+    seconds: 1
+
+  craft:
+    enabled: false
+    seconds: 1
+
+  enchant:
+    enabled: false
+    seconds: 1
+
+  smelt:
+    enabled: false
+    seconds: 1
+
+  # 酿造：默认以“酿造台位置”做重复检测
+  brew:
+    enabled: false
+    seconds: 10
+
+  breed:
+    enabled: false
+    seconds: 1
+
+  # 剪羊毛：默认以“玩家UUID + 羊UUID”做重复检测
+  shear:
+    enabled: false
+    seconds: 1
+
+settings:
+  # 自动保存间隔（单位：秒），将内存数据写入数据库
+  save-interval: 300
+  # 语言文件（位于 plugins/EasyLevels/lang/<code>.yml）
+  # 可选：en / zh
+  language: "en"
+  # 是否允许降级（经验减少时）
+  # true: 经验低于当前等级所需经验时自动降级，收回属性和权限奖励
+  # false: 经验最低只能降到当前等级的起始经验
+  allow-level-down: true
+  # 是否在获取经验时显示经验提示
+  show-exp-message: true
+  # 调试模式
+  debug: false

@@ -1,0 +1,38 @@
+# EasyLevels language file
+# Supports & color codes (e.g. &a &b &c)
+# 1.16+ supports HEX colors (e.g. &#FF5555)
+# Supports PlaceholderAPI placeholders (e.g. %player_name%, %vault_eco_balance%)
+#
+# Plugin placeholders use {} to avoid conflicts with PAPI's %%:
+#   {player}   - player name
+#   {job}      - job display name
+#   {level}    - level
+#   {amount}   - amount
+#   {exp}      - current exp
+#   {next_exp} - exp to next level
+
+prefix: "&7[&aEasyLevels&7] "
+
+exp-gain: "{prefix}&a+{amount} EXP &7({job})"
+level-up: "{prefix}&6Congrats! Your &e{job} &6job reached level &e{level}&6!"
+level-down: "{prefix}&cYour &e{job} &cjob dropped to level &e{level}&c. Rewards have been revoked."
+max-level: "{prefix}&eYour {job} job has reached the max level"
+
+no-permission: "{prefix}&cYou don't have permission to do that"
+player-not-found: "{prefix}&cPlayer {player} not found"
+player-not-online: "{prefix}&cPlayer {player} is not online"
+job-not-found: "{prefix}&cJob {job} not found"
+
+exp-added: "{prefix}&aAdded {amount} EXP to {player}'s {job}"
+exp-reduced: "{prefix}&aReduced {amount} EXP from {player}'s {job}"
+exp-set: "{prefix}&aSet {player}'s {job} EXP to {amount}"
+
+level-added: "{prefix}&aAdded {amount} level(s) to {player}'s {job}"
+level-reduced: "{prefix}&aReduced {amount} level(s) from {player}'s {job}"
+level-set: "{prefix}&aSet {player}'s {job} level to {amount}"
+
+reload: "{prefix}&aConfig reloaded"
+command-usage: "{prefix}&eUsage: /el jobs <job> <player> <exp|level> <add|reduce|set> <amount>"
+command-reload-usage: "{prefix}&eUsage: /el reload"
+invalid-number: "{prefix}&cPlease enter a valid integer"
+database-error: "{prefix}&cDatabase error. Please contact an admin"

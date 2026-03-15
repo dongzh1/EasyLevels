@@ -1,0 +1,38 @@
+# EasyLevels 语言文件
+# 支持 & 颜色码（如 &a &b &c 等）
+# 1.16+ 支持 HEX 颜色（如 &#FF5555）
+# 支持 PlaceholderAPI 变量（如 %player_name%、%vault_eco_balance% 等）
+#
+# 插件内部变量使用 {} 格式，避免与 PAPI 的 %% 格式冲突：
+#   {player} - 玩家名称
+#   {job} - 职业显示名称
+#   {level} - 等级
+#   {amount} - 数量
+#   {exp} - 当前经验
+#   {next_exp} - 距离下一级的经验
+
+prefix: "&7[&aEasyLevels&7] "
+
+exp-gain: "{prefix}&a+{amount} 经验 &7({job})"
+level-up: "{prefix}&6恭喜！你的 &e{job} &6职业升到了 &e{level} &6级！"
+level-down: "{prefix}&c你的 &e{job} &c职业降到了 &e{level} &c级，属性奖励已收回"
+max-level: "{prefix}&e你的 {job} 职业已经达到最高等级"
+
+no-permission: "{prefix}&c你没有权限执行此操作"
+player-not-found: "{prefix}&c找不到玩家 {player}"
+player-not-online: "{prefix}&c玩家 {player} 不在线"
+job-not-found: "{prefix}&c找不到职业 {job}"
+
+exp-added: "{prefix}&a已为 {player} 的 {job} 职业增加 {amount} 经验"
+exp-reduced: "{prefix}&a已为 {player} 的 {job} 职业减少 {amount} 经验"
+exp-set: "{prefix}&a已将 {player} 的 {job} 职业经验设置为 {amount}"
+
+level-added: "{prefix}&a已为 {player} 的 {job} 职业增加 {amount} 等级"
+level-reduced: "{prefix}&a已为 {player} 的 {job} 职业减少 {amount} 等级"
+level-set: "{prefix}&a已将 {player} 的 {job} 职业等级设置为 {amount}"
+
+reload: "{prefix}&a配置已重新加载"
+command-usage: "{prefix}&e用法: /el jobs <职业> <玩家> <exp|level> <add|reduce|set> <数量>"
+command-reload-usage: "{prefix}&e用法: /el reload"
+invalid-number: "{prefix}&c请输入一个有效的整数"
+database-error: "{prefix}&c数据库错误，请联系管理员"
