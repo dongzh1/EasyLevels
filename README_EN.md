@@ -2,6 +2,12 @@
 
 A simple but highly customizable Minecraft **Jobs/Leveling** plugin for **Spigot/Paper 1.18 - 1.21+**.
 
+## Folia support (important)
+
+- ✅ Folia is supported (runtime detection + reflection-based scheduler adapter).
+- On Folia, all player-entity operations (attributes / permissions / messages) are executed on the correct entity thread to avoid thread violations.
+- Note: Folia has no single “main thread”. If you are developing against this plugin, do not call its internal APIs from async threads; use entity/global schedulers.
+
 You can build a complete jobs leveling system in minutes: custom jobs, EXP sources, level tables, and level-up rewards.
 
 - Chinese README: `README.md`

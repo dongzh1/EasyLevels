@@ -13,6 +13,9 @@ import com.error0403.easyLevels.placeholder.EasyLevelsExpansion
 import com.error0403.easyLevels.redis.RedisManager
 import com.error0403.easyLevels.reward.RewardManager
 import com.error0403.easyLevels.util.MessageUtil
+import com.error0403.easyLevels.util.ScheduledHandle
+import com.error0403.easyLevels.util.SchedulerAdapter
+import com.error0403.easyLevels.util.SchedulerAdapters
 import org.bukkit.Bukkit
 import org.bukkit.attribute.Attribute
 import org.bukkit.entity.Player
@@ -31,10 +34,12 @@ class EasyLevels : JavaPlugin() {
     lateinit var rewardManager: RewardManager; private set
     lateinit var redisManager: RedisManager; private set
 
-    private var saveTaskId = -1
-    private var cleanupTaskId = -1
-    private var redisRenewTaskId = -1
-    private var attributeScanTaskId = -1
+    lateinit var scheduler: SchedulerAdapter; private set
+
+    private var saveTask: ScheduledHandle? = null
+    private var cleanupTask: ScheduledHandle? = null
+    private var redisRenewTask: ScheduledHandle? = null
+    private var attributeScanTask: ScheduledHandle? = null
 
     private var syncAttributes: Set<Attribute> = emptySet()
 
@@ -47,6 +52,8 @@ class EasyLevels : JavaPlugin() {
         langManager.load()
 
         MessageUtil.init()
+
+        scheduler = SchedulerAdapters.create(this)
 
         jobManager = JobManager(this)
         jobManager.load()
@@ -72,7 +79,7 @@ class EasyLevels : JavaPlugin() {
         playerDataManager = PlayerDataManager()
         cooldownManager = CooldownManager(configManager)
 
-        rewardManager = RewardManager(this, configManager, databaseManager, redisManager)
+        rewardManager = RewardManager(this, scheduler, configManager, databaseManager, redisManager)
         rewardManager.onAttributesChanged = { player ->
             snapshotAndSyncAttributes(player)
         }
@@ -105,37 +112,45 @@ class EasyLevels : JavaPlugin() {
 
         // 定时异步保存任务
         val saveIntervalTicks = configManager.saveInterval * 20L
-        saveTaskId = Bukkit.getScheduler().runTaskTimerAsynchronously(this, Runnable {
+        saveTask = scheduler.runAsyncTimer(saveIntervalTicks, saveIntervalTicks, Runnable {
             saveAllData()
-        }, saveIntervalTicks, saveIntervalTicks).taskId
+        })
 
         // 定时清理冷却缓存
-        cleanupTaskId = Bukkit.getScheduler().runTaskTimerAsynchronously(this, Runnable {
+        cleanupTask = scheduler.runAsyncTimer(6000L, 6000L, Runnable {
             cooldownManager.cleanup()
-        }, 6000L, 6000L).taskId
+        })
 
         // Redis TTL 在线续期（群组服）
         if (redisManager.isEnabled) {
             val renewTicks = (configManager.redisRenewSeconds.coerceAtLeast(5) * 20L)
-            redisRenewTaskId = Bukkit.getScheduler().runTaskTimerAsynchronously(this, Runnable {
+            redisRenewTask = scheduler.runGlobalTimer(renewTicks, renewTicks, Runnable {
                 try {
-                    for (player in Bukkit.getOnlinePlayers()) {
-                        redisManager.renewPlayerTtl(player.uniqueId)
-                    }
+                    // 只能在全局/主线程读取在线玩家列表
+                    val uuids = Bukkit.getOnlinePlayers().map { it.uniqueId }
+                    if (uuids.isEmpty()) return@Runnable
+
+                    scheduler.runAsync(Runnable {
+                        for (uuid in uuids) {
+                            redisManager.renewPlayerTtl(uuid)
+                        }
+                    })
                 } catch (e: Exception) {
                     logger.log(Level.WARNING, "Redis TTL 续期任务异常", e)
                 }
-            }, renewTicks, renewTicks).taskId
+            })
         }
 
         //（可选）属性扫描任务：捕捉其他插件修改 baseValue
         if (configManager.attributeScanEnabled) {
             val scanTicks = (configManager.attributeScanSeconds.coerceAtLeast(10) * 20L)
-            attributeScanTaskId = Bukkit.getScheduler().runTaskTimer(this, Runnable {
+            attributeScanTask = scheduler.runGlobalTimer(scanTicks, scanTicks, Runnable {
                 for (player in Bukkit.getOnlinePlayers()) {
-                    snapshotAndSyncAttributes(player)
+                    scheduler.runOnPlayer(player, Runnable {
+                        snapshotAndSyncAttributes(player)
+                    })
                 }
-            }, scanTicks, scanTicks).taskId
+            })
         }
 
         // 加载在线玩家数据（热重载时）
@@ -147,17 +162,27 @@ class EasyLevels : JavaPlugin() {
     }
 
     override fun onDisable() {
-        if (saveTaskId != -1) Bukkit.getScheduler().cancelTask(saveTaskId)
-        if (cleanupTaskId != -1) Bukkit.getScheduler().cancelTask(cleanupTaskId)
-        if (redisRenewTaskId != -1) Bukkit.getScheduler().cancelTask(redisRenewTaskId)
-        if (attributeScanTaskId != -1) Bukkit.getScheduler().cancelTask(attributeScanTaskId)
+        try { saveTask?.cancel() } catch (_: Exception) {}
+        try { cleanupTask?.cancel() } catch (_: Exception) {}
+        try { redisRenewTask?.cancel() } catch (_: Exception) {}
+        try { attributeScanTask?.cancel() } catch (_: Exception) {}
 
         // 同步保存所有数据（关服时必须同步，不能异步）
         saveAllData()
 
-        // 清理所有在线玩家的权限附件
-        for (player in Bukkit.getOnlinePlayers()) {
-            rewardManager.cleanupPlayer(player.uniqueId)
+        // 清理所有在线玩家的权限附件（Folia 下必须在实体线程）
+        val online = Bukkit.getOnlinePlayers()
+        if (online.isNotEmpty()) {
+            for (player in online) {
+                try {
+                    scheduler.runOnPlayer(player, Runnable {
+                        rewardManager.cleanupPlayer(player.uniqueId)
+                    })
+                } catch (e: Throwable) {
+                    // disable 阶段可能不允许再调度：至少不要直接触碰玩家
+                    logger.fine("Skip cleanupPlayer scheduling during disable: ${e.message}")
+                }
+            }
         }
 
         if (::redisManager.isInitialized) redisManager.close()
@@ -200,7 +225,10 @@ class EasyLevels : JavaPlugin() {
                     "{level}" to lvl.toString()
                 ))
                 jobConfig.rewards[lvl]?.let { reward ->
-                    rewardManager.grantReward(player, jobId, lvl, reward)
+                    scheduler.runOnPlayer(player, Runnable {
+                        if (!player.isOnline) return@Runnable
+                        rewardManager.grantReward(player, jobId, lvl, reward)
+                    })
                 }
             }
         } else if (newLevel >= jobConfig.maxLevel && currentLevel >= jobConfig.maxLevel) {
@@ -233,7 +261,10 @@ class EasyLevels : JavaPlugin() {
                 playerDataManager.setLevel(player.uniqueId, jobId, newLevel, newExp)
                 for (lvl in (newLevel + 1)..currentLevel) {
                     jobConfig.rewards[lvl]?.let { reward ->
-                        rewardManager.revokeReward(player, jobId, lvl, reward)
+                        scheduler.runOnPlayer(player, Runnable {
+                            if (!player.isOnline) return@Runnable
+                            rewardManager.revokeReward(player, jobId, lvl, reward)
+                        })
                     }
                 }
                 langManager.sendMessage(player, "level-down", mapOf(
@@ -261,13 +292,19 @@ class EasyLevels : JavaPlugin() {
             if (newLevel > currentLevel) {
                 for (lvl in (currentLevel + 1)..newLevel) {
                     jobConfig.rewards[lvl]?.let { reward ->
-                        rewardManager.grantReward(player, jobId, lvl, reward)
+                        scheduler.runOnPlayer(player, Runnable {
+                            if (!player.isOnline) return@Runnable
+                            rewardManager.grantReward(player, jobId, lvl, reward)
+                        })
                     }
                 }
             } else if (configManager.allowLevelDown) {
                 for (lvl in (newLevel + 1)..currentLevel) {
                     jobConfig.rewards[lvl]?.let { reward ->
-                        rewardManager.revokeReward(player, jobId, lvl, reward)
+                        scheduler.runOnPlayer(player, Runnable {
+                            if (!player.isOnline) return@Runnable
+                            rewardManager.revokeReward(player, jobId, lvl, reward)
+                        })
                     }
                 }
             }
@@ -282,7 +319,7 @@ class EasyLevels : JavaPlugin() {
         val uuid = player.uniqueId
         val name = player.name
 
-        Bukkit.getScheduler().runTaskAsynchronously(this, Runnable {
+        scheduler.runAsync(Runnable {
             try {
                 // jobs
                 var jobs: Map<String, Pair<Int, Long>> = if (redisManager.isEnabled) {
@@ -311,7 +348,7 @@ class EasyLevels : JavaPlugin() {
                 if (attrsJson == null) {
                     attrsJson = databaseManager.loadAttrSnapshotJson(uuid)
                     if (attrsJson != null && redisManager.isEnabled) {
-                        redisManager.cacheAttrsJson(uuid, attrsJson!!)
+                        redisManager.cacheAttrsJson(uuid, attrsJson)
                     }
                 } else {
                     // 命中也要续期
@@ -324,12 +361,14 @@ class EasyLevels : JavaPlugin() {
 
                 val permissions = computePermissions(jobs)
 
-                Bukkit.getScheduler().runTask(this, Runnable {
-                    val p = Bukkit.getPlayer(uuid) ?: return@Runnable
+                val p = Bukkit.getPlayer(uuid) ?: return@Runnable
+                if (!p.isOnline) return@Runnable
+
+                scheduler.runOnPlayer(p, Runnable {
                     if (!p.isOnline) return@Runnable
 
                     if (attrsJson != null) {
-                        applyAttributeSnapshot(p, attrsJson!!)
+                        applyAttributeSnapshot(p, attrsJson)
                     }
 
                     if (permissions.isNotEmpty()) {
@@ -348,7 +387,7 @@ class EasyLevels : JavaPlugin() {
         val jobs = playerDataManager.getPlayerJobs(uuid)
         if (jobs.isEmpty()) return
 
-        Bukkit.getScheduler().runTaskAsynchronously(this, Runnable {
+        scheduler.runAsync(Runnable {
             try {
                 val pairs = mutableMapOf<String, Pair<Int, Long>>()
                 for ((jobId, data) in jobs) {
@@ -385,8 +424,8 @@ class EasyLevels : JavaPlugin() {
         }
     }
 
-    private fun persistJobUpdateAsync(uuid: UUID, jobId: String, level: Int, exp: Long) {
-        Bukkit.getScheduler().runTaskAsynchronously(this, Runnable {
+    fun persistJobUpdateAsync(uuid: UUID, jobId: String, level: Int, exp: Long) {
+        scheduler.runAsync(Runnable {
             try {
                 databaseManager.savePlayerJobData(uuid, jobId, level, exp)
                 if (redisManager.isEnabled) {
@@ -413,7 +452,7 @@ class EasyLevels : JavaPlugin() {
 
         val json = encodeAttrsJson(map)
 
-        Bukkit.getScheduler().runTaskAsynchronously(this, Runnable {
+        scheduler.runAsync(Runnable {
             try {
                 databaseManager.saveAttrSnapshotJson(uuid, json)
                 if (redisManager.isEnabled) {

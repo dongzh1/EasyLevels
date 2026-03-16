@@ -5,11 +5,13 @@ import com.error0403.easyLevels.config.LevelReward
 import com.error0403.easyLevels.database.DatabaseManager
 import com.error0403.easyLevels.redis.RedisManager
 import com.error0403.easyLevels.util.MessageUtil
+import com.error0403.easyLevels.util.SchedulerAdapter
 import com.error0403.easyLevels.util.VersionUtil
 import net.milkbowl.vault.economy.Economy
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.permissions.PermissionAttachment
+import org.bukkit.plugin.Plugin
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -17,6 +19,7 @@ import java.util.logging.Level
 
 class RewardManager(
     private val plugin: JavaPlugin,
+    private val scheduler: SchedulerAdapter,
     private val configManager: ConfigManager,
     private val databaseManager: DatabaseManager,
     private val redisManager: RedisManager
@@ -56,16 +59,24 @@ class RewardManager(
     }
 
     /**
-     * 发放升级奖励（必须在主线程调用）
+     * 发放升级奖励
+     *
+     * 线程语义：
+     * - 属性/权限/消息：必须由调用方保证在 runOnPlayer(player) 内执行
+     * - 指令：强制切到 runGlobal 执行（Folia 下更安全）
      */
     fun grantReward(player: Player, jobId: String, level: Int, reward: LevelReward) {
         val uuid = player.uniqueId
         val playerName = player.name
 
-        // 执行指令（主线程）
-        for (command in reward.commands) {
-            val cmd = command.replace("%player%", playerName).replace("{level}", level.toString())
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd)
+        // 执行指令（全局上下文）
+        if (reward.commands.isNotEmpty()) {
+            scheduler.runGlobal(Runnable {
+                for (command in reward.commands) {
+                    val cmd = command.replace("%player%", playerName).replace("{level}", level.toString())
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd)
+                }
+            })
         }
 
         // 发放金币
@@ -83,7 +94,7 @@ class RewardManager(
             }
         }
 
-        // 设置属性（主线程）
+        // 设置属性
         for ((attrName, attrValue) in reward.attributes) {
             VersionUtil.modifyAttribute(player, attrName, attrValue)
         }
@@ -91,7 +102,7 @@ class RewardManager(
             onAttributesChanged?.invoke(player)
         }
 
-        // 授予权限（主线程）
+        // 授予权限
         if (reward.permissions.isNotEmpty()) {
             val attachment = getOrCreateAttachment(player)
             for (perm in reward.permissions) {
@@ -113,7 +124,7 @@ class RewardManager(
      * 权限/属性都不做快照存储：由调用方根据 jobs 配置与等级决定要撤回什么。
      */
     fun revokeReward(player: Player, jobId: String, level: Int, reward: LevelReward) {
-        // 撤回属性（主线程）
+        // 撤回属性
         if (reward.attributes.isNotEmpty()) {
             for ((attrName, attrValue) in reward.attributes) {
                 VersionUtil.modifyAttribute(player, attrName, -attrValue)
@@ -121,7 +132,7 @@ class RewardManager(
             onAttributesChanged?.invoke(player)
         }
 
-        // 撤回权限（主线程）
+        // 撤回权限
         if (reward.permissions.isNotEmpty()) {
             val attachment = permissionAttachments[player.uniqueId]
             if (attachment != null) {

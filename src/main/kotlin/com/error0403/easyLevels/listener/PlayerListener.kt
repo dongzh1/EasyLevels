@@ -16,9 +16,16 @@ class PlayerListener(private val plugin: EasyLevels) : Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onPlayerQuit(event: PlayerQuitEvent) {
-        val uuid = event.player.uniqueId
+        val player = event.player
+        val uuid = player.uniqueId
+
         plugin.savePlayerData(uuid)
-        plugin.rewardManager.cleanupPlayer(uuid)
+
+        // Folia 下权限附件/实体相关操作必须在实体线程
+        plugin.scheduler.runOnPlayer(player, Runnable {
+            plugin.rewardManager.cleanupPlayer(uuid)
+        })
+
         plugin.playerDataManager.removePlayer(uuid)
     }
 }
