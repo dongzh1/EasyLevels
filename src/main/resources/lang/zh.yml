@@ -12,7 +12,7 @@
 #   {exp} - 当前经验
 #   {next_exp} - 距离下一级的经验
 
-prefix: "<gray>[<green>EasyLevels<gray>] "
+prefix: "<gray>[<green>EasyLevels1<gray>] "
 
 exp-gain-actionbar: "<green>+{amount} 经验 <gray>({job})"
 exp-gain: "{prefix}<green>你在 <yellow>{job} <green>职业中累计获得了 <yellow>{amount} <green>经验"
