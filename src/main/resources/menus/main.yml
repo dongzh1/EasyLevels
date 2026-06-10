@@ -1,0 +1,31 @@
+title: "&6职业等级"
+layout:
+  - "#########"
+  - "#JJJJJJJ#"
+  - "#JJJJJJJ#"
+  - "#JJJJJJJ#"
+  - "#########"
+content-chars:
+  - "J"
+items:
+  '#':
+    item: BLACK_STAINED_GLASS_PANE
+    name: "&a"
+    lore: []
+jobs:
+  char: "J"
+  item:
+    item: BOOK
+    name: "&e{job}"
+    lore:
+      - "&7{job_description}"
+      - ""
+      - "&f等级: &a{player_level}&7/&a{max_level}"
+      - "&f经验: &b{player_exp}"
+      - "&f下一级: &e{next_exp}"
+      - "&f还差: &e{remaining_exp}"
+      - "&f进度: {progress_bar} &7{progress}"
+      - ""
+      - "&a左键查看等级奖励"
+    left:
+      - "[menu] job {job_id}"

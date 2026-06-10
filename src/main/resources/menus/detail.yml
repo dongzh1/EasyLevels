@@ -1,0 +1,86 @@
+title: "&6{job} &7等级奖励 &8({page}/{total_pages})"
+layout:
+  - "#########"
+  - "#LLLLLLL#"
+  - "#LLLLLLL#"
+  - "#LLLLLLL#"
+  - "#LLLLLLL#"
+  - "P###B###N"
+content-chars:
+  - "L"
+items:
+  '#':
+    item: BLACK_STAINED_GLASS_PANE
+    name: "&a"
+    lore: []
+levels:
+  char: "L"
+  achieved:
+    item: LIME_STAINED_GLASS_PANE
+    name: "&aLv.{level} &7已达成"
+    lore:
+      - "&f所需总经验: &a{required_exp}"
+      - "&f你的经验: &b{player_exp}"
+      - "&f状态: &a{level_status}"
+      - ""
+      - "{reward_lore}"
+  current:
+    item: EXPERIENCE_BOTTLE
+    name: "&eLv.{level} &6当前等级"
+    lore:
+      - "&f所需总经验: &a{required_exp}"
+      - "&f你的经验: &b{player_exp}"
+      - "&f等级内进度: &e{level_progress}"
+      - "&f整体进度: {progress_bar} &7{progress}"
+      - ""
+      - "{reward_lore}"
+  locked:
+    item: GRAY_STAINED_GLASS_PANE
+    name: "&7Lv.{level} &8未解锁"
+    lore:
+      - "&f所需总经验: &c{required_exp}"
+      - "&f你的经验: &b{player_exp}"
+      - "&f还差: &e{remaining_exp}"
+      - ""
+      - "{reward_lore}"
+buttons:
+  previous-page:
+    meet:
+      item: ARROW
+      name: "&d上一页"
+      lore:
+        - "&7当前: &e{page}&7/&e{total_pages}"
+      left:
+        - "[menu] job {job_id} {previous_page}"
+    deny:
+      item: GRAY_DYE
+      name: "&8上一页"
+      lore:
+        - "&7已经是第一页"
+  next-page:
+    meet:
+      item: ARROW
+      name: "&e下一页"
+      lore:
+        - "&7当前: &e{page}&7/&e{total_pages}"
+      left:
+        - "[menu] job {job_id} {next_page}"
+    deny:
+      item: GRAY_DYE
+      name: "&8下一页"
+      lore:
+        - "&7已经是最后一页"
+  back:
+    item: OAK_DOOR
+    name: "&b返回职业列表"
+    lore:
+      - "&7点击回到主菜单"
+    left:
+      - "[menu] main"
+  close:
+    item: BARRIER
+    name: "&c关闭菜单"
+    lore:
+      - "&7点击关闭"
+    left:
+      - "[close]"
