@@ -1,6 +1,7 @@
 package com.error0403.easyLevels.listener
 
 import com.error0403.easyLevels.EasyLevels
+import com.error0403.easyLevels.util.CraftEngineHook
 import org.bukkit.entity.Item
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -15,7 +16,9 @@ class FishListener(private val plugin: EasyLevels) : Listener {
 
         val player = event.player
         val caught = event.caught as? Item ?: return
-        val materialName = caught.itemStack.type.name
+        val itemStack = caught.itemStack
+        val materialName = itemStack.type.name
+        val customId = CraftEngineHook.getItemId(itemStack)
 
         if (plugin.configManager.cooldownFishEnabled) {
             val ok = plugin.cooldownManager.tryAction(
@@ -29,7 +32,8 @@ class FishListener(private val plugin: EasyLevels) : Listener {
         val jobs = plugin.jobManager.getAllJobs()
         for ((jobId, jobConfig) in jobs) {
             if (!player.hasPermission("easylevels.jobs.$jobId")) continue
-            val exp = jobConfig.expSources.fish[materialName]
+            val exp = (if (customId != null) jobConfig.expSources.fish[customId] else null)
+                ?: jobConfig.expSources.fish[materialName]
                 ?: jobConfig.expSources.fish["ANY"]
                 ?: continue
             plugin.addExp(player, jobId, exp.toLong())

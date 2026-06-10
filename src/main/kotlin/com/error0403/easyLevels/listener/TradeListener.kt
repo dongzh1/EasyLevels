@@ -1,6 +1,7 @@
 package com.error0403.easyLevels.listener
 
 import com.error0403.easyLevels.EasyLevels
+import com.error0403.easyLevels.util.CraftEngineHook
 import org.bukkit.entity.AbstractVillager
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -39,10 +40,16 @@ class TradeListener(private val plugin: EasyLevels) : Listener {
             if (!ok) return
         }
 
+        val resultMaterial = currentItem.type.name
+        val customId = CraftEngineHook.getItemId(currentItem)
+
         val jobs = plugin.jobManager.getAllJobs()
         for ((jobId, jobConfig) in jobs) {
             if (!player.hasPermission("easylevels.jobs.$jobId")) continue
-            val exp = jobConfig.expSources.trade["ANY"] ?: continue
+            val exp = (if (customId != null) jobConfig.expSources.trade[customId] else null)
+                ?: jobConfig.expSources.trade[resultMaterial]
+                ?: jobConfig.expSources.trade["ANY"]
+                ?: continue
             plugin.addExp(player, jobId, exp.toLong())
         }
     }

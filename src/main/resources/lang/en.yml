@@ -1,6 +1,7 @@
 # EasyLevels language file
-# Supports & color codes (e.g. &a &b &c)
-# 1.16+ supports HEX colors (e.g. &#FF5555)
+# Uses MiniMessage format: https://docs.advntr.dev/minimessage/format.html
+# Common tags: <green> <yellow> <red> <gray> <gold> <bold> <italic> <rainbow> etc.
+# Supports HEX colors: <color:#FF5555>
 # Supports PlaceholderAPI placeholders (e.g. %player_name%, %vault_eco_balance%)
 #
 # Plugin placeholders use {} to avoid conflicts with PAPI's %%:
@@ -11,28 +12,29 @@
 #   {exp}      - current exp
 #   {next_exp} - exp to next level
 
-prefix: "&7[&aEasyLevels&7] "
+prefix: "<gray>[<green>EasyLevels<gray>] "
 
-exp-gain: "{prefix}&a+{amount} EXP &7({job})"
-level-up: "{prefix}&6Congrats! Your &e{job} &6job reached level &e{level}&6!"
-level-down: "{prefix}&cYour &e{job} &cjob dropped to level &e{level}&c. Rewards have been revoked."
-max-level: "{prefix}&eYour {job} job has reached the max level"
+exp-gain-actionbar: "<green>+{amount} EXP <gray>({job})"
+exp-gain: "{prefix}<green>You gained <yellow>{amount}<green> EXP in <yellow>{job}"
+level-up: "{prefix}<gold>Congrats! Your <yellow>{job} <gold>job reached level <yellow>{level}<gold>!"
+level-down: "{prefix}<red>Your <yellow>{job} <red>job dropped to level <yellow>{level}<red>. Rewards have been revoked."
+max-level: "{prefix}<yellow>Your {job} job has reached the max level"
 
-no-permission: "{prefix}&cYou don't have permission to do that"
-player-not-found: "{prefix}&cPlayer {player} not found"
-player-not-online: "{prefix}&cPlayer {player} is not online"
-job-not-found: "{prefix}&cJob {job} not found"
+no-permission: "{prefix}<red>You don't have permission to do that"
+player-not-found: "{prefix}<red>Player {player} not found"
+player-not-online: "{prefix}<red>Player {player} is not online"
+job-not-found: "{prefix}<red>Job {job} not found"
 
-exp-added: "{prefix}&aAdded {amount} EXP to {player}'s {job}"
-exp-reduced: "{prefix}&aReduced {amount} EXP from {player}'s {job}"
-exp-set: "{prefix}&aSet {player}'s {job} EXP to {amount}"
+exp-added: "{prefix}<green>Added {amount} EXP to {player}'s {job}"
+exp-reduced: "{prefix}<green>Reduced {amount} EXP from {player}'s {job}"
+exp-set: "{prefix}<green>Set {player}'s {job} EXP to {amount}"
 
-level-added: "{prefix}&aAdded {amount} level(s) to {player}'s {job}"
-level-reduced: "{prefix}&aReduced {amount} level(s) from {player}'s {job}"
-level-set: "{prefix}&aSet {player}'s {job} level to {amount}"
+level-added: "{prefix}<green>Added {amount} level(s) to {player}'s {job}"
+level-reduced: "{prefix}<green>Reduced {amount} level(s) from {player}'s {job}"
+level-set: "{prefix}<green>Set {player}'s {job} level to {amount}"
 
-reload: "{prefix}&aConfig reloaded"
-command-usage: "{prefix}&eUsage: /el jobs <job> <player> <exp|level> <add|reduce|set> <amount>"
-command-reload-usage: "{prefix}&eUsage: /el reload"
-invalid-number: "{prefix}&cPlease enter a valid integer"
-database-error: "{prefix}&cDatabase error. Please contact an admin"
+reload: "{prefix}<green>Config reloaded"
+command-usage: "{prefix}<yellow>Usage: /el jobs <job> <player> <exp|level> <add|reduce|set> <amount>"
+command-reload-usage: "{prefix}<yellow>Usage: /el reload"
+invalid-number: "{prefix}<red>Please enter a valid integer"
+database-error: "{prefix}<red>Database error. Please contact an admin"

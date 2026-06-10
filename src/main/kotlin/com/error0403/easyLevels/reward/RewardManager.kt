@@ -6,12 +6,10 @@ import com.error0403.easyLevels.database.DatabaseManager
 import com.error0403.easyLevels.redis.RedisManager
 import com.error0403.easyLevels.util.MessageUtil
 import com.error0403.easyLevels.util.SchedulerAdapter
-import com.error0403.easyLevels.util.VersionUtil
 import net.milkbowl.vault.economy.Economy
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.permissions.PermissionAttachment
-import org.bukkit.plugin.Plugin
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -28,11 +26,6 @@ class RewardManager(
     private var economy: Economy? = null
     private var playerPointsApi: Any? = null
     private val permissionAttachments = ConcurrentHashMap<UUID, PermissionAttachment>()
-
-    /**
-     * 由 EasyLevels 注入：当奖励导致属性变化时，立即生成属性 baseValue 快照并同步
-     */
-    var onAttributesChanged: ((Player) -> Unit)? = null
 
     fun init() {
         economy = null
@@ -62,7 +55,8 @@ class RewardManager(
      * 发放升级奖励
      *
      * 线程语义：
-     * - 属性/权限/消息：必须由调用方保证在 runOnPlayer(player) 内执行
+     * - 权限/消息：必须由调用方保证在 runOnPlayer(player) 内执行
+     * - 属性是状态型奖励，由 EasyLevels.refreshPlayerState 统一重算，避免重复叠加
      * - 指令：强制切到 runGlobal 执行（Folia 下更安全）
      */
     fun grantReward(player: Player, jobId: String, level: Int, reward: LevelReward) {
@@ -72,8 +66,13 @@ class RewardManager(
         // 执行指令（全局上下文）
         if (reward.commands.isNotEmpty()) {
             scheduler.runGlobal(Runnable {
+                val placeholders = mapOf(
+                    "%player%" to playerName,
+                    "{player}" to playerName,
+                    "{level}" to level.toString()
+                )
                 for (command in reward.commands) {
-                    val cmd = command.replace("%player%", playerName).replace("{level}", level.toString())
+                    val cmd = MessageUtil.applyPlaceholders(command, placeholders, player)
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd)
                 }
             })
@@ -94,14 +93,6 @@ class RewardManager(
             }
         }
 
-        // 设置属性
-        for ((attrName, attrValue) in reward.attributes) {
-            VersionUtil.modifyAttribute(player, attrName, attrValue)
-        }
-        if (reward.attributes.isNotEmpty()) {
-            onAttributesChanged?.invoke(player)
-        }
-
         // 授予权限
         if (reward.permissions.isNotEmpty()) {
             val attachment = getOrCreateAttachment(player)
@@ -113,25 +104,17 @@ class RewardManager(
 
         // 发送消息
         for (msg in reward.messages) {
-            val formatted = MessageUtil.format(msg, mapOf("{player}" to playerName, "{level}" to level.toString()), player)
-            player.sendMessage(formatted)
+            val component = MessageUtil.format(msg, mapOf("{player}" to playerName, "{level}" to level.toString()), player)
+            player.sendMessage(component)
         }
     }
 
     /**
-     * 撤回指定等级的属性和权限奖励（降级时调用）
+     * 撤回指定等级的权限奖励（降级时调用）
      *
-     * 权限/属性都不做快照存储：由调用方根据 jobs 配置与等级决定要撤回什么。
+     * 属性由 EasyLevels.refreshPlayerState 统一重算，不在这里增减。
      */
     fun revokeReward(player: Player, jobId: String, level: Int, reward: LevelReward) {
-        // 撤回属性
-        if (reward.attributes.isNotEmpty()) {
-            for ((attrName, attrValue) in reward.attributes) {
-                VersionUtil.modifyAttribute(player, attrName, -attrValue)
-            }
-            onAttributesChanged?.invoke(player)
-        }
-
         // 撤回权限
         if (reward.permissions.isNotEmpty()) {
             val attachment = permissionAttachments[player.uniqueId]

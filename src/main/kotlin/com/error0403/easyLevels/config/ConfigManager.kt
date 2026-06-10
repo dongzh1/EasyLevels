@@ -29,10 +29,6 @@ class ConfigManager(private val plugin: JavaPlugin) {
     var redisTtlMinutes = 10; private set
     var redisRenewSeconds = 60; private set
 
-    // 同步
-    var attributeScanEnabled = false; private set
-    var attributeScanSeconds = 300; private set
-
     // 冷却（单位：秒）
     var cooldownKillSamePlayerEnabled = true; private set
     var cooldownKillSamePlayerSeconds = 300; private set
@@ -70,13 +66,38 @@ class ConfigManager(private val plugin: JavaPlugin) {
 
     var cooldownShearEnabled = false; private set
     var cooldownShearSeconds = 1; private set
+    var cooldownExplorerContainerEnabled = true; private set
+    var cooldownExplorerContainerSeconds = 21600; private set
+    var cooldownExplorerTrialSpawnerEnabled = true; private set
+    var cooldownExplorerTrialSpawnerSeconds = 21600; private set
 
     // 设置
     var saveInterval = 300; private set
     var allowLevelDown = true; private set
     var showExpMessage = true; private set
+    var expMessageAggregateSeconds = 5; private set
+    var expGainSoundEnabled = true; private set
+    var expGainSoundType = "ENTITY_EXPERIENCE_ORB_PICKUP"; private set
+    var expGainSoundVolume = 1.0f; private set
+    var expGainSoundPitch = 1.0f; private set
+    var levelUpSoundEnabled = true; private set
+    var levelUpSoundType = "ENTITY_PLAYER_LEVELUP"; private set
+    var levelUpSoundVolume = 1.0f; private set
+    var levelUpSoundPitch = 1.0f; private set
     var debug = false; private set
     var language = "en"; private set
+
+    // 进度界面（玩家按 L 打开的 Advancements）
+    var advancementsEnabled = true; private set
+    var advancementsReplaceVanilla = false; private set
+    var advancementsShowToast = false; private set
+    var advancementsAnnounceChat = false; private set
+    var advancementsCommandFallback = true; private set
+    var advancementsRootTitle = "EasyLevels 职业等级"; private set
+    var advancementsRootDescription = "按职业查看你的等级进度"; private set
+    var advancementsRootIcon = "minecraft:experience_bottle"; private set
+    var advancementsBackground = "minecraft:textures/block/stone.png"; private set
+    var advancementJobIcons: Map<String, String> = emptyMap(); private set
 
     fun load() {
         plugin.saveDefaultConfig()
@@ -100,9 +121,6 @@ class ConfigManager(private val plugin: JavaPlugin) {
         redisKeyPrefix = config.getString("redis.key-prefix", "easylevels:")!!
         redisTtlMinutes = config.getInt("redis.ttl-minutes", 10)
         redisRenewSeconds = config.getInt("redis.renew-seconds", 60)
-
-        attributeScanEnabled = config.getBoolean("sync.attribute-scan-enabled", false)
-        attributeScanSeconds = config.getInt("sync.attribute-scan-seconds", 300)
 
         // 兼容旧版：cooldown.kill-same-player / cooldown.break-same-block
         cooldownKillSamePlayerEnabled = config.getBoolean("cooldown.enable-kill-same-player", true)
@@ -152,23 +170,75 @@ class ConfigManager(private val plugin: JavaPlugin) {
             cooldownShearEnabled = it.enabled
             cooldownShearSeconds = it.seconds
         }
+        readActionCooldown("explorer-container", true, 21600).also {
+            cooldownExplorerContainerEnabled = it.enabled
+            cooldownExplorerContainerSeconds = it.seconds
+        }
+        readActionCooldown("explorer-trial-spawner", true, 21600).also {
+            cooldownExplorerTrialSpawnerEnabled = it.enabled
+            cooldownExplorerTrialSpawnerSeconds = it.seconds
+        }
 
         saveInterval = config.getInt("settings.save-interval", 300)
         language = config.getString("settings.language", "en")!!.lowercase()
         allowLevelDown = config.getBoolean("settings.allow-level-down", true)
         showExpMessage = config.getBoolean("settings.show-exp-message", true)
+        expMessageAggregateSeconds = config.getInt("settings.exp-message-aggregate-seconds", 5)
+
+        val expGainSound = config.getConfigurationSection("sound.exp-gain")
+        expGainSoundEnabled = expGainSound?.getBoolean("enabled", true) ?: true
+        expGainSoundType = expGainSound?.getString("type", "ENTITY_EXPERIENCE_ORB_PICKUP") ?: "ENTITY_EXPERIENCE_ORB_PICKUP"
+        expGainSoundVolume = (expGainSound?.getDouble("volume", 1.0) ?: 1.0).toFloat()
+        expGainSoundPitch = (expGainSound?.getDouble("pitch", 1.0) ?: 1.0).toFloat()
+
+        val levelUpSound = config.getConfigurationSection("sound.level-up")
+        levelUpSoundEnabled = levelUpSound?.getBoolean("enabled", true) ?: true
+        levelUpSoundType = levelUpSound?.getString("type", "ENTITY_PLAYER_LEVELUP") ?: "ENTITY_PLAYER_LEVELUP"
+        levelUpSoundVolume = (levelUpSound?.getDouble("volume", 1.0) ?: 1.0).toFloat()
+        levelUpSoundPitch = (levelUpSound?.getDouble("pitch", 1.0) ?: 1.0).toFloat()
+
         debug = config.getBoolean("settings.debug", false)
+
+        val advancementSection = config.getConfigurationSection("advancements")
+        advancementsEnabled = advancementSection?.getBoolean("enabled", true) ?: true
+        advancementsReplaceVanilla = advancementSection?.getBoolean("replace-vanilla", false) ?: false
+        advancementsShowToast = advancementSection?.getBoolean("show-toast", false) ?: false
+        advancementsAnnounceChat = advancementSection?.getBoolean("announce-chat", false) ?: false
+        advancementsCommandFallback = advancementSection?.getBoolean("command-fallback", true) ?: true
+        advancementsRootTitle = advancementSection?.getString("root-title", "EasyLevels 职业等级")
+            ?: "EasyLevels 职业等级"
+        advancementsRootDescription = advancementSection?.getString("root-description", "按职业查看你的等级进度")
+            ?: "按职业查看你的等级进度"
+        advancementsRootIcon = normalizeMaterialKey(
+            advancementSection?.getString("root-icon", "minecraft:experience_bottle") ?: "minecraft:experience_bottle"
+        )
+        advancementsBackground = advancementSection?.getString("background", "minecraft:textures/block/stone.png")
+            ?: "minecraft:textures/block/stone.png"
+
+        val icons = mutableMapOf<String, String>()
+        advancementSection?.getConfigurationSection("job-icons")?.let { section ->
+            for (key in section.getKeys(false)) {
+                val icon = section.getString(key) ?: continue
+                icons[key.lowercase()] = normalizeMaterialKey(icon)
+            }
+        }
+        advancementJobIcons = icons
     }
 
     private data class ActionCooldown(val enabled: Boolean, val seconds: Int)
 
-    private fun readActionCooldown(action: String): ActionCooldown {
+    private fun readActionCooldown(action: String, defaultEnabled: Boolean = false, defaultSeconds: Int = 1): ActionCooldown {
         val section: ConfigurationSection = config.getConfigurationSection("cooldown.$action")
-            ?: return ActionCooldown(enabled = false, seconds = 1)
+            ?: return ActionCooldown(enabled = defaultEnabled, seconds = defaultSeconds)
 
-        val enabled = section.getBoolean("enabled", false)
-        val seconds = section.getInt("seconds", 1)
+        val enabled = section.getBoolean("enabled", defaultEnabled)
+        val seconds = section.getInt("seconds", defaultSeconds)
         return ActionCooldown(enabled, seconds)
+    }
+
+    private fun normalizeMaterialKey(value: String): String {
+        val key = value.lowercase()
+        return if (key.contains(':')) key else "minecraft:$key"
     }
 
     val isSQLite get() = dbType == "sqlite"

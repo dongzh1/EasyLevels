@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm") version "2.3.20-RC3"
+    kotlin("jvm") version "2.0.0"
     id("com.gradleup.shadow") version "8.3.0"
     id("xyz.jpenilla.run-paper") version "2.3.1"
 }
@@ -9,35 +9,25 @@ version = "1.0-SNAPSHOT"
 
 repositories {
     mavenCentral()
-    maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/") {
-        name = "spigotmc-repo"
-    }
-    maven("https://oss.sonatype.org/content/repositories/snapshots/") {
-        name = "sonatype-snapshots"
-    }
-    maven("https://jitpack.io") {
-        name = "jitpack"
-    }
-    maven("https://repo.rosewooddev.io/repository/public/") {
-        name = "rosewood-repo"
-    }
-    maven("https://repo.extendedclip.com/content/repositories/placeholderapi/") {
-        name = "placeholderapi-repo"
-    }
-    maven("https://repo.papermc.io/repository/maven-public/") {
-        name = "papermc-repo"
-    }
+    maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://jitpack.io")
+    maven("https://repo.rosewooddev.io/repository/public/")
+    maven("https://repo.extendedclip.com/content/repositories/placeholderapi/")
+    maven("https://repo.momirealms.net/releases/")
 }
 
 dependencies {
-    compileOnly("org.spigotmc:spigot-api:1.18.2-R0.1-SNAPSHOT")
-    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
+    compileOnly("io.papermc.paper:paper-api:1.18.2-R0.1-SNAPSHOT")
+    implementation(kotlin("stdlib-jdk8"))
     implementation("com.zaxxer:HikariCP:4.0.3")
     implementation("redis.clients:jedis:5.1.0")
     compileOnly("com.github.MilkBowl:VaultAPI:1.7.1")
     compileOnly("org.black_ixx:playerpoints:3.2.7")
     compileOnly("me.clip:placeholderapi:2.11.6")
+    compileOnly("net.momirealms:craft-engine-core:0.0.67")
+    compileOnly("net.momirealms:craft-engine-bukkit:0.0.67")
 }
+
 
 tasks {
     runServer {

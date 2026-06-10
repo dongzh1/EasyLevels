@@ -6,32 +6,71 @@ import org.bukkit.command.Command
 import org.bukkit.command.CommandExecutor
 import org.bukkit.command.CommandSender
 import org.bukkit.command.TabCompleter
+import org.bukkit.entity.Player
 
 class EasyLevelsCommand(private val plugin: EasyLevels) : CommandExecutor, TabCompleter {
 
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<out String>): Boolean {
-        if (!sender.hasPermission("easylevels.admin")) {
-            plugin.langManager.sendMessage(sender, "no-permission")
-            return true
-        }
-
         if (args.isEmpty()) {
-            plugin.langManager.sendMessage(sender, "command-usage")
+            openMenu(sender)
             return true
         }
 
         when (args[0].lowercase()) {
-            "reload" -> handleReload(sender)
-            "jobs" -> handleJobs(sender, args)
-            else -> plugin.langManager.sendMessage(sender, "command-usage")
+            "menu", "open" -> openMenu(sender)
+            "reload" -> requireAdmin(sender) { handleReload(sender) }
+            "advancement", "advancements" -> requireAdmin(sender) { handleAdvancement(sender, args) }
+            "jobs" -> requireAdmin(sender) { handleJobs(sender, args) }
+            else -> if (sender is Player) openMenu(sender) else plugin.langManager.sendMessage(sender, "command-usage")
         }
 
         return true
     }
 
+    private fun openMenu(sender: CommandSender) {
+        val player = sender as? Player
+        if (player == null) {
+            plugin.langManager.sendMessage(sender, "command-usage")
+            return
+        }
+        plugin.menuManager.openMain(player)
+    }
+
+    private fun requireAdmin(sender: CommandSender, block: () -> Unit) {
+        if (!sender.hasPermission("easylevels.admin")) {
+            plugin.langManager.sendMessage(sender, "no-permission")
+            return
+        }
+        block()
+    }
+
     private fun handleReload(sender: CommandSender) {
         plugin.reload()
         plugin.langManager.sendMessage(sender, "reload")
+    }
+
+    private fun handleAdvancement(sender: CommandSender, args: Array<out String>) {
+        if (args.size < 2 || !args[1].equals("refresh", ignoreCase = true)) {
+            plugin.langManager.sendMessage(sender, "command-usage")
+            return
+        }
+
+        val target = if (args.size >= 3) {
+            Bukkit.getPlayerExact(args[2])
+        } else {
+            sender as? Player
+        }
+        if (target == null) {
+            plugin.langManager.sendMessage(sender, "player-not-online", mapOf("{player}" to (args.getOrNull(2) ?: "")))
+            return
+        }
+
+        plugin.scheduler.runOnPlayer(target, Runnable {
+            if (!target.isOnline) return@Runnable
+            plugin.advancementManager.refreshPlayer(target)
+            plugin.scheduleAdvancementRefresh(target)
+            sender.sendMessage("EasyLevels advancement refreshed for ${target.name}")
+        })
     }
 
     private fun handleJobs(sender: CommandSender, args: Array<out String>) {
@@ -81,22 +120,21 @@ class EasyLevelsCommand(private val plugin: EasyLevels) : CommandExecutor, TabCo
         plugin.scheduler.runOnPlayer(target, Runnable {
             if (!target.isOnline) return@Runnable
             when (action) {
-                "add" -> plugin.addExp(target, jobId, amount)
-                "reduce" -> plugin.reduceExp(target, jobId, amount)
-                "set" -> plugin.setExp(target, jobId, amount)
-                else -> {
-                    plugin.langManager.sendMessage(sender, "command-usage")
-                    return@Runnable
+                "add" -> {
+                    plugin.addExp(target, jobId, amount)
+                    plugin.langManager.sendMessage(sender, "exp-added", placeholders)
                 }
+                "reduce" -> {
+                    plugin.reduceExp(target, jobId, amount)
+                    plugin.langManager.sendMessage(sender, "exp-reduced", placeholders)
+                }
+                "set" -> {
+                    plugin.setExp(target, jobId, amount)
+                    plugin.langManager.sendMessage(sender, "exp-set", placeholders)
+                }
+                else -> plugin.langManager.sendMessage(sender, "command-usage")
             }
         })
-
-        when (action) {
-            "add" -> plugin.langManager.sendMessage(sender, "exp-added", placeholders)
-            "reduce" -> plugin.langManager.sendMessage(sender, "exp-reduced", placeholders)
-            "set" -> plugin.langManager.sendMessage(sender, "exp-set", placeholders)
-            else -> plugin.langManager.sendMessage(sender, "command-usage")
-        }
     }
 
     private fun handleLevelCommand(
@@ -108,11 +146,13 @@ class EasyLevelsCommand(private val plugin: EasyLevels) : CommandExecutor, TabCo
         amount: Int
     ) {
         val placeholders = mapOf("{player}" to target.name, "{job}" to jobId, "{amount}" to amount.toString())
-        val currentData = plugin.playerDataManager.getPlayerJobData(target.uniqueId, jobId)
-        val currentLevel = currentData?.level ?: 1
 
         plugin.scheduler.runOnPlayer(target, Runnable {
             if (!target.isOnline) return@Runnable
+
+            // 在实体线程内读取当前等级，避免跨线程读到旧数据
+            val currentData = plugin.playerDataManager.getPlayerJobData(target.uniqueId, jobId)
+            val currentLevel = currentData?.level ?: 1
 
             when (action) {
                 "add" -> {
@@ -124,36 +164,29 @@ class EasyLevelsCommand(private val plugin: EasyLevels) : CommandExecutor, TabCo
                             plugin.rewardManager.grantReward(target, jobId, lvl, reward)
                         }
                     }
+                    plugin.refreshPlayerState(target)
+                    plugin.langManager.sendMessage(sender, "level-added", placeholders)
                 }
 
                 "reduce" -> {
                     val newLevel = maxOf(1, currentLevel - amount)
                     val exp = plugin.jobManager.getExpForLevel(jobConfig, newLevel)
                     plugin.playerDataManager.setLevel(target.uniqueId, jobId, newLevel, exp)
-                    for (lvl in (newLevel + 1)..currentLevel) {
-                        jobConfig.rewards[lvl]?.let { reward ->
-                            plugin.rewardManager.revokeReward(target, jobId, lvl, reward)
-                        }
-                    }
+                    plugin.refreshPlayerState(target)
+                    plugin.langManager.sendMessage(sender, "level-reduced", placeholders)
                 }
 
                 "set" -> {
                     val newLevel = maxOf(1, minOf(amount, jobConfig.maxLevel))
                     val exp = plugin.jobManager.getExpForLevel(jobConfig, newLevel)
                     plugin.playerDataManager.setLevel(target.uniqueId, jobId, newLevel, exp)
-                    if (newLevel > currentLevel) {
-                        for (lvl in (currentLevel + 1)..newLevel) {
-                            jobConfig.rewards[lvl]?.let { reward ->
-                                plugin.rewardManager.grantReward(target, jobId, lvl, reward)
-                            }
-                        }
-                    } else if (newLevel < currentLevel) {
-                        for (lvl in (newLevel + 1)..currentLevel) {
-                            jobConfig.rewards[lvl]?.let { reward ->
-                                plugin.rewardManager.revokeReward(target, jobId, lvl, reward)
-                            }
+                    for (lvl in (currentLevel + 1)..newLevel) {
+                        jobConfig.rewards[lvl]?.let { reward ->
+                            plugin.rewardManager.grantReward(target, jobId, lvl, reward)
                         }
                     }
+                    plugin.refreshPlayerState(target)
+                    plugin.langManager.sendMessage(sender, "level-set", placeholders)
                 }
 
                 else -> {
@@ -166,27 +199,32 @@ class EasyLevelsCommand(private val plugin: EasyLevels) : CommandExecutor, TabCo
             val finalData = plugin.playerDataManager.getPlayerJobData(target.uniqueId, jobId) ?: return@Runnable
             plugin.persistJobUpdateAsync(target.uniqueId, jobId, finalData.level, finalData.exp)
         })
-
-        when (action) {
-            "add" -> plugin.langManager.sendMessage(sender, "level-added", placeholders)
-            "reduce" -> plugin.langManager.sendMessage(sender, "level-reduced", placeholders)
-            "set" -> plugin.langManager.sendMessage(sender, "level-set", placeholders)
-            else -> plugin.langManager.sendMessage(sender, "command-usage")
-        }
     }
 
     override fun onTabComplete(sender: CommandSender, command: Command, alias: String, args: Array<out String>): List<String>? {
         if (!sender.hasPermission("easylevels.admin")) return emptyList()
 
         return when (args.size) {
-            1 -> listOf("jobs", "reload").filter { it.startsWith(args[0], ignoreCase = true) }
-            2 -> if (args[0].equals("jobs", ignoreCase = true)) {
-                plugin.jobManager.getJobIds().filter { it.startsWith(args[1], ignoreCase = true) }.toList()
-            } else emptyList()
+            1 -> {
+                val base = mutableListOf("menu", "open")
+                if (sender.hasPermission("easylevels.admin")) base += listOf("jobs", "reload", "advancement")
+                base.filter { it.startsWith(args[0], ignoreCase = true) }
+            }
+            2 -> when {
+                args[0].equals("jobs", ignoreCase = true) ->
+                    plugin.jobManager.getJobIds().filter { it.startsWith(args[1], ignoreCase = true) }.toList()
+                args[0].equals("advancement", ignoreCase = true) || args[0].equals("advancements", ignoreCase = true) ->
+                    listOf("refresh").filter { it.startsWith(args[1], ignoreCase = true) }
+                else -> emptyList()
+            }
 
-            3 -> if (args[0].equals("jobs", ignoreCase = true)) {
-                Bukkit.getOnlinePlayers().map { it.name }.filter { it.startsWith(args[2], ignoreCase = true) }
-            } else emptyList()
+            3 -> when {
+                args[0].equals("jobs", ignoreCase = true) ->
+                    Bukkit.getOnlinePlayers().map { it.name }.filter { it.startsWith(args[2], ignoreCase = true) }
+                args[0].equals("advancement", ignoreCase = true) || args[0].equals("advancements", ignoreCase = true) ->
+                    Bukkit.getOnlinePlayers().map { it.name }.filter { it.startsWith(args[2], ignoreCase = true) }
+                else -> emptyList()
+            }
 
             4 -> if (args[0].equals("jobs", ignoreCase = true)) {
                 listOf("exp", "level").filter { it.startsWith(args[3], ignoreCase = true) }

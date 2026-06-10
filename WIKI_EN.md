@@ -1,274 +1,337 @@
-# EasyLevels Wiki / 使用手册（中英双语）
+# EasyLevels Wiki
 
-> 这份文档可以直接复制到 GitHub Wiki / Spigot 资源页。
-> This document is intended to be copy-pasted into a GitHub Wiki / Spigot resource page.
-
----
-
-## 1. 概述 / Overview
-
-**中文：**
-EasyLevels 是一个 Minecraft 职业等级插件。
-
-核心概念：
-- 每个 **职业（job）** 都有自己的经验来源与“经验→等级”表。
-- 玩家可以同时拥有 **多个职业**。
-- 等级变化会发放或收回 **奖励（rewards）**。
-
-**English:**
-EasyLevels is a Minecraft Jobs/Leveling plugin.
-
-Core idea:
-- Each **job** has its own EXP sources and an EXP→level table.
-- Players can have **multiple jobs** at the same time.
-- Level changes grant or revoke **rewards**.
+> This document can be used as a GitHub Wiki page or Spigot resource description.
 
 ---
 
-## 2. 安装 / Installation
+## 1. Overview
 
-**中文：**
-1. 将 `EasyLevels-*.jar` 放入 `plugins/`。
-2. 启动服务器一次。
-3. 配置 `plugins/EasyLevels/config.yml`。
-4. 配置职业：`plugins/EasyLevels/jobs/*.yml`。
-5. 执行 `/el reload` 使配置生效。
+EasyLevels is a Minecraft Jobs/Leveling plugin for Paper/Spigot 1.18 - 1.21+ with Folia support.
 
-**English:**
-1. Put `EasyLevels-*.jar` into `plugins/`.
-2. Start the server once.
-3. Configure `plugins/EasyLevels/config.yml`.
-4. Configure jobs in `plugins/EasyLevels/jobs/*.yml`.
-5. Run `/el reload`.
+Core concepts:
+- Each **job** has its own EXP sources and level table
+- Players can have **multiple jobs** at the same time
+- Level changes grant or revoke **rewards**
 
 ---
 
-## 3. 文件结构 / Files & Folders
+## 2. Installation
 
-**中文：**首次启动后通常会生成：
+1. Put `EasyLevels-*.jar` into `plugins/`
+2. Start the server once (generates default configs)
+3. Configure `plugins/EasyLevels/config.yml`
+4. Configure jobs in `plugins/EasyLevels/jobs/*.yml`
+5. Run `/el reload`
 
-**English:** after first start, you will typically see:
+---
+
+## 3. File Structure
 
 ```
 plugins/EasyLevels/
-  config.yml
+  config.yml              # Main configuration
   jobs/
-    farmer.yml
+    farmer.yml            # One file per job (file name = job ID)
     miner.yml
     ...
   lang/
-    en.yml
-    zh.yml
-  data.db                  # 仅 sqlite / only when using sqlite
-```
-
-### 3.1 语言选择 / Language selection
-
-**中文：**在 `config.yml` 中选择语言：
-
-**English:** choose language in `config.yml`:
-
-```yml
-settings:
-  language: "en"   # en / zh
-```
-
-- **中文：**语言文件位于 `plugins/EasyLevels/lang/<code>.yml`。若目标语言文件不存在，插件会自动从 jar 内释放。
-- **English:** language files are stored at `plugins/EasyLevels/lang/<code>.yml`. If missing, the plugin auto-extracts it from the jar.
-
-重载生效 / Reload to apply:
-
-```
-/el reload
+    en.yml                # English messages
+    zh.yml                # Chinese messages
+  data.db                 # Only when using SQLite
 ```
 
 ---
 
-## 4. 数据库模式 / Storage modes
+## 4. Adding a New Job
 
-### 4.1 单服模式（SQLite / MySQL）/ Single server (SQLite / MySQL)
+Create a new `.yml` file in `plugins/EasyLevels/jobs/`. The file name (without `.yml`) becomes the job ID.
 
-**中文：**
-- SQLite 最简单（本地 `data.db`）。
-- 也支持单服使用 MySQL。
+Example: `hunter.yml` → job ID `hunter`, permission `easylevels.jobs.hunter`
 
-**English:**
-- SQLite is simplest (local `data.db`).
-- MySQL is also supported for single-server setups.
+### Complete Job Template
 
-### 4.2 群组模式（MySQL + Redis）/ Network mode (MySQL + Redis)
+```yaml
+display-name: "&cHunter"
+description: "Hunt mobs for experience"
 
-**中文：**当你有多个服务器（如 lobby + survival + minigame）并且希望职业数据与属性一致时使用。
+max-level: 10
 
-- MySQL 是最终数据源（source of truth）。
-- Redis 仅用于：
-  - **缓存**（jobs + 属性快照）
-  - **跨服交接**（带 TTL 的缓存续期）
-- 不使用 Pub/Sub。
-- 不使用分布式锁。
-
-**English:** recommended when you run multiple servers and want job data / attributes to be consistent.
-
-- MySQL is the source of truth.
-- Redis is used as:
-  - a **cache** (jobs + attribute snapshot)
-  - a **handoff** mechanism between servers with TTL renewal
-- No Pub/Sub.
-- No distributed locks.
-
----
-
-## 5. 职业配置（jobs/*.yml）/ Jobs configuration (jobs/*.yml)
-
-**中文：**每个文件名就是职业 ID：
-- `farmer.yml` → jobId = `farmer`
-- 该职业生效权限：`easylevels.jobs.farmer`
-
-**English:** each file name is the job id:
-- `farmer.yml` → jobId = `farmer`
-- permission: `easylevels.jobs.farmer`
-
-示例 / Example:
-
-```yml
-display-name: "&aFarmer"
-description: "Grow and harvest crops"
-
-# 各等级累计总经验 / Total EXP required for each level (cumulative)
+# Cumulative total EXP required for each level
 levels:
   1: 0
   2: 100
   3: 300
+  4: 600
+  5: 1000
+  6: 1500
+  7: 2200
+  8: 3000
+  9: 4000
+  10: 5500
 
-max-level: 3
-
+# EXP sources - only include the types you need
 exp-sources:
+  # Break blocks (Bukkit Material names)
   break-block:
-    WHEAT: 5
+    SPAWNER: 50
 
+  # Place blocks
+  place-block:
+    TORCH: 1
+
+  # Kill entities (Bukkit EntityType names)
+  kill-entity:
+    ZOMBIE: 10
+    SKELETON: 12
+    CREEPER: 15
+    ENDER_DRAGON: 500
+
+  # Breed animals
+  feed-animal:
+    COW: 3
+    SHEEP: 3
+
+  # Fishing (material of caught item, or "any")
+  fish:
+    COD: 5
+    SALMON: 7
+    any: 3
+
+  # Crafting
+  craft:
+    DIAMOND_SWORD: 20
+    any: 1
+
+  # Enchanting
+  enchant:
+    any: 15
+
+  # Brewing (only supports "any")
+  brew:
+    any: 10
+
+  # Smelting (furnace extraction)
+  smelt:
+    IRON_INGOT: 3
+    GOLD_INGOT: 5
+
+  # Villager trading (only supports "any")
+  trade:
+    any: 8
+
+  # Shearing
+  shear:
+    SHEEP: 2
+
+  # Milking
+  milk:
+    COW: 2
+
+# Rewards - only define levels that have rewards
 rewards:
-  3:
+  5:
     commands:
-      - "give %player% diamond 3"
+      - "give %player% diamond 5"
     money: 500.0
     points: 50
     attributes:
       GENERIC_MAX_HEALTH: 2.0
     permissions:
-      - "easylevels.vip.farmer"
+      - "easylevels.vip.hunter"
     messages:
-      - "&6Level up!"
+      - "&6Congratulations on level &e5&6!"
+  10:
+    commands:
+      - "give %player% diamond_block 1"
+    money: 1000.0
+    points: 100
+    attributes:
+      GENERIC_MAX_HEALTH: 4.0
+      GENERIC_ATTACK_DAMAGE: 1.0
+      GENERIC_MOVEMENT_SPEED: 0.01
+    permissions:
+      - "easylevels.master.hunter"
+    messages:
+      - "&6Max level reached!"
 ```
 
----
-
-## 6. 奖励语义（重要）/ Rewards semantics (important)
-
-### 6.1 attributes（增量 + 快照）/ attributes (add_value + snapshot)
-
-**中文：**在 `rewards.<level>.attributes` 中：
-- 数值语义为 **add_value（增量）**：对 `AttributeInstance.baseValue` 做加减。
-- 当属性发生变化后，插件会读取玩家身上的 **最终 baseValue**，生成 **属性快照** 存入 DB/Redis。
-- 跨服 Join 时会应用快照，保证换服后属性一致。
-
-**English:** in `rewards.<level>.attributes`:
-- Values are treated as **add_value** (delta) to `AttributeInstance.baseValue`.
-- After attribute changes, the plugin reads the player's **final baseValue** and stores an **attribute snapshot** (DB/Redis).
-- When a player joins another server, the plugin applies the snapshot to keep attributes consistent.
-
-### 6.2 permissions（计算，不做快照）/ permissions (computed, not snapshotted)
-
-**中文：**
-- 权限奖励 **不做快照存储**。
-- 升级/降级时：按配置授予/撤回。
-- Join 时：根据当前等级遍历 `1..level` 的奖励，计算并授予。
-
-**English:**
-- Permission rewards are **not** stored as snapshots.
-- On level up/down: grant/revoke immediately.
-- On join: permissions are computed by iterating `1..level` rewards.
+After creating the file:
+1. Grant players the `easylevels.jobs.hunter` permission
+2. Run `/el reload`
 
 ---
 
-## 7. 冷却系统 / Cooldown system
+## 5. EXP Source Types Reference
 
-**中文：**冷却用于防刷经验。
+| YAML Key | Trigger | Key Format | Cooldown Config Key |
+|----------|---------|------------|-------------------|
+| `break-block` | Breaking a block | Bukkit Material | `break-same-block` |
+| `place-block` | Placing a block | Bukkit Material | `place-block` |
+| `kill-entity` | Killing an entity | Bukkit EntityType | `kill-same-player` (PvP only) |
+| `feed-animal` | Breeding animals | Bukkit EntityType | `breed` |
+| `fish` | Catching fish | Bukkit Material or `any` | `fish` |
+| `craft` | Crafting an item | Bukkit Material or `any` | `craft` |
+| `enchant` | Enchanting an item | Bukkit Material or `any` | `enchant` |
+| `brew` | Brewing finishes | `any` only | `brew` |
+| `smelt` | Extracting from furnace | Bukkit Material or `any` | `smelt` |
+| `trade` | Villager trade | `any` only | `trade` |
+| `shear` | Shearing entity | Bukkit EntityType | `shear` |
+| `milk` | Milking cow | `COW` | `milk` |
 
-**English:** cooldowns help prevent EXP farming.
+---
 
-在 `config.yml` 中 / In `config.yml`:
-- 大多数行为在 `cooldown.<action>.enabled` + `cooldown.<action>.seconds`
+## 6. Reward Semantics
 
-Examples:
+### commands
+- Executed as console
+- `%player%` is replaced with the player's name
+- Granted on level-up only, **not revoked** on level-down
 
-```yml
+### money / points
+- Vault economy and PlayerPoints
+- Granted on level-up only, **not revoked** on level-down
+
+### messages
+- Sent to the player
+- Supports `{player}`, `{job}`, `{level}` variables and PlaceholderAPI
+- Sent on level-up only
+
+### attributes
+- **Additive** to `AttributeInstance.baseValue`
+- On level-up: adds the configured value
+- On level-down: subtracts the configured value
+- After changes, the plugin snapshots the player's final baseValues to DB/Redis
+- On cross-server join: the snapshot is applied to keep attributes consistent
+
+### permissions
+- Granted on level-up, **revoked on level-down**
+- On server join: re-computed from `1..currentLevel` rewards
+- **Not** stored as snapshots
+
+---
+
+## 7. Storage Modes
+
+### SQLite (single server)
+
+Set `database.type: "sqlite"` in `config.yml`. Data is stored in `plugins/EasyLevels/data.db`.
+
+### MySQL (single server or network)
+
+Set `database.type: "mysql"` and configure connection details.
+
+### MySQL + Redis (network / cross-server)
+
+Enable Redis in `config.yml`:
+
+```yaml
+database:
+  type: "mysql"
+
+redis:
+  enabled: true
+  host: "localhost"
+  port: 6379
+```
+
+- MySQL is the source of truth
+- Redis is used as cache with TTL (no Pub/Sub, no distributed locks)
+- Online players' cache is renewed periodically
+- All servers must share the same MySQL database and `table-prefix`
+
+---
+
+## 8. Cooldown System
+
+Cooldowns prevent EXP farming abuse. Configure in `config.yml`:
+
+```yaml
 cooldown:
+  # PvP kill cooldown (enabled by default)
+  enable-kill-same-player: true
+  kill-same-player: 300       # seconds
+
+  # Same-location block break cooldown (enabled by default)
+  enable-break-same-block: true
+  break-same-block: 60        # seconds
+
+  # Other actions (disabled by default, enable as needed)
   milk:
-    enabled: true
+    enabled: false
     seconds: 300
-
   place-block:
-    enabled: true
+    enabled: false
     seconds: 1
+  fish:
+    enabled: false
+    seconds: 1
+  # ... (trade, craft, enchant, smelt, brew, breed, shear)
 ```
+
+**Cooldown detection keys:**
+- `kill-same-player`: attacker UUID + victim UUID
+- `break-same-block`: player UUID + block location + material
+- `milk` / `shear`: player UUID + entity UUID
+- `brew`: brewing stand location
+- `trade`: player UUID + villager UUID
+- Others: player UUID + action type
 
 ---
 
-## 8. 指令 / 权限 / 变量 / Commands / Permissions / Placeholders
+## 9. Commands & Permissions
 
-- Commands: see `README_EN.md` (English) / `README.md` (中文)
+### Commands
 
-权限 / Permissions:
-- Admin: `easylevels.admin`
-- Job: `easylevels.jobs.<jobId>`
+| Command | Description |
+|---------|-------------|
+| `/el reload` | Reload all configs |
+| `/el jobs <job> <player> exp add/reduce/set <amount>` | Manage player EXP |
+| `/el jobs <job> <player> level add/reduce/set <amount>` | Manage player level |
 
-PlaceholderAPI:
+### Permissions
 
-| Placeholder | 说明 / Description |
-|------------|--------------------|
-| `%easylevels_jobs_number%` | 已加入职业数量 / Number of joined jobs |
-| `%easylevels_jobs_<jobId>_level%` | 指定职业等级 / Job level |
-| `%easylevels_jobs_<jobId>_exp%` | 指定职业经验 / Job EXP |
-| `%easylevels_jobs_<jobId>_nextexp%` | 距离下一级经验（满级 `MAX`）/ EXP to next level (`MAX`) |
+| Permission | Description | Default |
+|-----------|-------------|---------|
+| `easylevels.admin` | Admin commands | OP |
+| `easylevels.jobs.<jobId>` | Enable EXP gain for a job | None |
+
+### PlaceholderAPI
+
+| Placeholder | Description |
+|------------|-------------|
+| `%easylevels_jobs_number%` | Number of joined jobs |
+| `%easylevels_jobs_<jobId>_level%` | Job level |
+| `%easylevels_jobs_<jobId>_exp%` | Job current EXP |
+| `%easylevels_jobs_<jobId>_nextexp%` | EXP to next level (`MAX` at cap) |
 
 ---
 
-## 9. 常见问题 / FAQ / Troubleshooting
+## 10. FAQ
 
-### Q1：我改了配置但没生效 / I changed configs but nothing changed
+### Config changes not taking effect
+Run `/el reload` after editing any config file.
 
-执行 / Run:
-
-```
-/el reload
-```
-
-### Q2：群组模式不生效 / Network mode is not working
-
-Checklist:
+### Network mode not working
 - `database.type` must be `mysql`
 - `redis.enabled: true`
 - MySQL and Redis must be reachable from all servers
+- All servers must use the same `table-prefix`
 
-### Q3：跨服后属性不对 / Attributes look wrong after switching servers
-
-**中文：**
-- 确保所有子服使用相同 jobs 配置。
-- 若有其他插件也在改同一套 Attribute，建议开启属性扫描：
-
-**English:**
-- Ensure all servers have the same job configs.
-- If other plugins also change the same attributes, consider enabling attribute scan:
-
-```yml
-sync:
-  attribute-scan-enabled: true
-```
+### Attributes wrong after server switch
+- Ensure all servers have identical job configs
+- If other plugins modify the same attributes, enable attribute scanning:
+  ```yaml
+  sync:
+    attribute-scan-enabled: true
+    attribute-scan-seconds: 300
+  ```
 
 ---
 
-## 10. 构建 / Build
+## 11. Build
 
 ```bash
 ./gradlew shadowJar
 ```
+
+Output: `build/libs/EasyLevels-{version}.jar`

@@ -1,7 +1,7 @@
 # 农夫职业示例配置
 # 职业文件名即为职业ID（不含.yml后缀）
 
-display-name: "&a农夫"
+display-name: "<green>农夫"
 description: "种植和收获作物的职业"
 
 # 各等级所需的总经验
@@ -22,7 +22,8 @@ max-level: 10
 
 # 经验来源配置
 # 格式: 材料/实体名: 经验值
-# 使用 Bukkit Material / EntityType 枚举名
+# 原版方块/物品：使用 Bukkit Material / EntityType 枚举名（如 WHEAT, ZOMBIE）
+# CraftEngine 自定义方块/物品：使用命名空间ID（如 "mynamespace:custom_ore"）
 exp-sources:
   # 破坏方块获得经验
   break-block:
@@ -105,7 +106,7 @@ rewards:
     money: 100.0
     points: 10
     messages:
-      - "&6恭喜你升到了 &e{level} &6级！获得 1 颗钻石！"
+      - "<gold>恭喜你升到了 <yellow>{level} <gold>级！获得 1 颗钻石！"
   5:
     commands:
       - "give %player% diamond 5"
@@ -116,7 +117,7 @@ rewards:
     permissions:
       - "easylevels.vip.farmer"
     messages:
-      - "&6恭喜你升到了 &e{level} &6级！最大生命值 +2！获得农夫VIP权限！"
+      - "<gold>恭喜你升到了 <yellow>{level} <gold>级！最大生命值 +2！获得农夫VIP权限！"
   10:
     commands:
       - "give %player% diamond_block 1"
@@ -130,4 +131,4 @@ rewards:
       - "easylevels.master.farmer"
       - "easylevels.bonus.double_drop"
     messages:
-      - "&6恭喜你达到了最高等级！获得大量属性加成和大师权限！"
+      - "<gold>恭喜你达到了最高等级！获得大量属性加成和大师权限！"

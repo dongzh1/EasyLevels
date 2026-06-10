@@ -31,13 +31,6 @@ redis:
   # 在线续期周期（秒）：遍历在线玩家续期 jobs/attrs key
   renew-seconds: 60
 
-# 同步相关
-sync:
-  # 是否开启属性扫描：定期把“用到的属性”的 baseValue 写回快照
-  # 用于捕捉其他插件对属性 baseValue 的修改
-  attribute-scan-enabled: false
-  attribute-scan-seconds: 300
-
 # 防刷冷却设置（单位：秒）
 # 说明：
 # - kill-same-player / break-same-block 为历史兼容项（默认启用）
@@ -100,12 +93,52 @@ settings:
   save-interval: 300
   # 语言文件（位于 plugins/EasyLevels/lang/<code>.yml）
   # 可选：en / zh
-  language: "en"
+  language: "zh"
   # 是否允许降级（经验减少时）
   # true: 经验低于当前等级所需经验时自动降级，收回属性和权限奖励
   # false: 经验最低只能降到当前等级的起始经验
   allow-level-down: true
-  # 是否在获取经验时显示经验提示
-  show-exp-message: true
   # 调试模式
   debug: false
+
+sound:
+  exp-gain:
+    enabled: true
+    type: "ENTITY_EXPERIENCE_ORB_PICKUP"
+    volume: 1.0
+    pitch: 1.0
+
+  level-up:
+    enabled: true
+    type: "ENTITY_PLAYER_LEVELUP"
+    volume: 1.0
+    pitch: 1.0
+
+# 进度界面设置（玩家按 L 打开的 Advancements）
+advancements:
+  # 开启后会生成 EasyLevels 职业等级页，并按玩家各职业等级授予/收回节点
+  enabled: true
+  # 实验项：隐藏原版 story/nether/end/adventure/husbandry 进度页。
+  # 恢复需要重启服务端或重载数据包；不影响 EasyLevels 职业页。
+  replace-vanilla: false
+  # 职业等级同步不建议弹 toast，否则升级多个等级时消息会过多
+  show-toast: false
+  announce-chat: false
+  # 开启后会在 Bukkit API 同步后，再用原版 advancement 命令兜底同步客户端显示
+  command-fallback: true
+  root-title: "EasyLevels 职业等级"
+  root-description: "按职业查看你的等级进度"
+  root-icon: "minecraft:experience_bottle"
+  background: "minecraft:textures/block/stone.png"
+
+  # 每个职业在 L 进度页中的图标；未配置时插件会按常见职业名自动选择
+  job-icons:
+    farmer: "minecraft:wheat"
+    miner: "minecraft:iron_pickaxe"
+    lumberjack: "minecraft:iron_axe"
+    fisher: "minecraft:fishing_rod"
+    archer: "minecraft:bow"
+    swordsman: "minecraft:iron_sword"
+    merchant: "minecraft:emerald"
+    explorer: "minecraft:compass"
+    mountainbreaker: "minecraft:diamond_pickaxe"

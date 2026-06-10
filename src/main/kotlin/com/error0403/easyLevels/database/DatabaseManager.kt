@@ -27,19 +27,18 @@ class DatabaseManager(private val plugin: JavaPlugin, private val configManager:
                 hikariConfig.connectionTestQuery = "SELECT 1"
             } else {
                 hikariConfig.jdbcUrl = "jdbc:mysql://${configManager.dbHost}:${configManager.dbPort}/${configManager.dbDatabase}" +
-                        "?useSSL=false&autoReconnect=true&useUnicode=true&characterEncoding=UTF-8"
+                        "?useSSL=false&allowPublicKeyRetrieval=true&autoReconnect=true&useUnicode=true&characterEncoding=UTF-8"
                 hikariConfig.username = configManager.dbUsername
                 hikariConfig.password = configManager.dbPassword
                 hikariConfig.maximumPoolSize = configManager.dbPoolSize
                 hikariConfig.minimumIdle = 2
+                hikariConfig.idleTimeout = 60000
+                hikariConfig.connectionTimeout = 10000
+                hikariConfig.maxLifetime = 1800000
                 hikariConfig.addDataSourceProperty("cachePrepStmts", "true")
                 hikariConfig.addDataSourceProperty("prepStmtCacheSize", "250")
                 hikariConfig.addDataSourceProperty("prepStmtCacheSqlLimit", "2048")
             }
-
-            hikariConfig.idleTimeout = 60000
-            hikariConfig.connectionTimeout = 10000
-            hikariConfig.maxLifetime = 1800000
 
             dataSource = HikariDataSource(hikariConfig)
             createTables()
@@ -64,14 +63,6 @@ class DatabaseManager(private val plugin: JavaPlugin, private val configManager:
                             PRIMARY KEY (uuid, job)
                         )
                     """.trimIndent())
-
-                    stmt.executeUpdate("""
-                        CREATE TABLE IF NOT EXISTS ${prefix}player_attr_snapshot (
-                            uuid TEXT NOT NULL PRIMARY KEY,
-                            attrs_json TEXT NOT NULL,
-                            updated_at INTEGER NOT NULL
-                        )
-                    """.trimIndent())
                 } else {
                     stmt.executeUpdate("""
                         CREATE TABLE IF NOT EXISTS ${prefix}player_data (
@@ -80,15 +71,6 @@ class DatabaseManager(private val plugin: JavaPlugin, private val configManager:
                             level INT NOT NULL DEFAULT 1,
                             exp BIGINT NOT NULL DEFAULT 0,
                             PRIMARY KEY (uuid, job)
-                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-                    """.trimIndent())
-
-                    stmt.executeUpdate("""
-                        CREATE TABLE IF NOT EXISTS ${prefix}player_attr_snapshot (
-                            uuid VARCHAR(36) NOT NULL,
-                            attrs_json LONGTEXT NOT NULL,
-                            updated_at BIGINT NOT NULL,
-                            PRIMARY KEY (uuid)
                         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                     """.trimIndent())
                 }
@@ -131,7 +113,7 @@ class DatabaseManager(private val plugin: JavaPlugin, private val configManager:
                 conn.prepareStatement("""
                     INSERT INTO ${prefix}player_data (uuid, job, level, exp)
                     VALUES (?, ?, ?, ?)
-                    ON DUPLICATE KEY UPDATE level = VALUES(level), exp = VALUES(exp)
+                    AS new ON DUPLICATE KEY UPDATE level = new.level, exp = new.exp
                 """.trimIndent()).use { stmt ->
                     stmt.setString(1, uuid.toString())
                     stmt.setString(2, job)
@@ -139,40 +121,6 @@ class DatabaseManager(private val plugin: JavaPlugin, private val configManager:
                     stmt.setLong(4, exp)
                     stmt.executeUpdate()
                 }
-            }
-        }
-    }
-
-    // ==================== 属性快照 ====================
-
-    fun loadAttrSnapshotJson(uuid: UUID): String? {
-        getConnection().use { conn ->
-            conn.prepareStatement("SELECT attrs_json FROM ${prefix}player_attr_snapshot WHERE uuid = ?").use { stmt ->
-                stmt.setString(1, uuid.toString())
-                val rs = stmt.executeQuery()
-                return if (rs.next()) rs.getString("attrs_json") else null
-            }
-        }
-    }
-
-    fun saveAttrSnapshotJson(uuid: UUID, attrsJson: String, updatedAt: Long = System.currentTimeMillis()) {
-        getConnection().use { conn ->
-            if (isSQLite) {
-                conn.prepareStatement("""
-                    INSERT OR REPLACE INTO ${prefix}player_attr_snapshot (uuid, attrs_json, updated_at)
-                    VALUES (?, ?, ?)
-                """.trimIndent())
-            } else {
-                conn.prepareStatement("""
-                    INSERT INTO ${prefix}player_attr_snapshot (uuid, attrs_json, updated_at)
-                    VALUES (?, ?, ?)
-                    ON DUPLICATE KEY UPDATE attrs_json = VALUES(attrs_json), updated_at = VALUES(updated_at)
-                """.trimIndent())
-            }.use { stmt ->
-                stmt.setString(1, uuid.toString())
-                stmt.setString(2, attrsJson)
-                stmt.setLong(3, updatedAt)
-                stmt.executeUpdate()
             }
         }
     }
